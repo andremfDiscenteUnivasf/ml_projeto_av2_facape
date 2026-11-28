@@ -1,7 +1,7 @@
 # G08 - Previsão de Geração Solar para Irrigação de Banana Pacovan no Vale do São Francisco
 
 > Projeto AV2 de Machine Learning · FACAPE 2026.2
-> Pasta: `grupos/grupo-08-solar-irrigacao-banana` · Entrega atual: E1
+> Pasta: `grupos/grupo-08-solar-irrigacao-banana` · Entrega atual: E2
 
 ## Integrantes
 
@@ -31,12 +31,13 @@
 
 ## 3. Dados e licença
 
-- **Fonte:** NASA POWER (`https://power.larc.nasa.gov/api/temporal/hourly/point`, ponto em Santa Maria da Boa Vista/PE) cruzada com os dados horários de geração solar do ONS Dados Abertos (`https://dados.ons.org.br/dataset/geracao-usina-2`, Subsistema Nordeste), com opção de complementar usando a base BR-PVGen.
-- **Data de acesso:** Será registrada automaticamente pelo script `src/data/download.py` no arquivo `data/raw/manifest.json` (com URL, data UTC e hash SHA-256) na entrega E2.
+- **Fonte:** NASA POWER (`https://power.larc.nasa.gov/api/temporal/hourly/point`, ponto em Santa Maria da Boa Vista/PE: `-8.807, -39.825`) cruzada com os dados horários de geração solar e capacidade instalada do ONS Dados Abertos (`https://dados.ons.org.br/dataset/geracao-usina-2` e `capacidade-geracao`, usinas fotovoltaicas de Pernambuco).
+- **Data de acesso:** `2026-11-28` (registrada em `data/raw/manifest.json` pelo script `src/data/download.py`).
+- **Hash SHA-256 (`data/raw/solar_vale_sf_raw.csv`):** `139054f7ef6f5aaaa098bb0d57198005c1804e5e9c639c70a999e91b6193ace2`
 - **Licença:** Domínio público (NASA) e licença aberta CC-BY / Dados Abertos (ONS).
-- **Volume:** Cerca de 35.040 registros horários (de 2022 a 2025) $\times$ 16 colunas entre variáveis climáticas, irradiância e marcações de tempo (a consolidar na E2).
-- **Alvo:** Fator de capacidade solar ($FC_t \in [0, 1]$) convertido para a potência/energia horária equivalente de um arranjo de 4,4 kWp ($\hat{P}_t = FC_t \times 4,4\text{ kW}$).
-- Detalhes em [`docs/dicionario-de-dados.md`](docs/dicionario-de-dados.md).
+- **Volume:** 17.544 registros horários (de `2024-01-01 00:00:00` a `2025-12-31 23:00:00`) $\times$ 17 colunas entre variáveis climáticas, irradiância, marcações de tempo e geração solar.
+- **Alvo:** Potência elétrica solar horária equivalente para o arranjo de 4,4 kWp (`potencia_kw` $\in [0, 4,4]\text{ kW}$, obtida a partir do fator de capacidade real $FC_t$ das usinas de PE).
+- Detalhes completos da auditoria em [`docs/dicionario-de-dados.md`](docs/dicionario-de-dados.md).
 
 ## 4. Como reproduzir
 
@@ -46,31 +47,34 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate | Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
 
-# 2. pipeline completo
+# 2. coleta auditavel dos dados brutos (gera data/raw/solar_vale_sf_raw.csv e manifest.json)
+python src/data/download.py
+
+# 3. pipeline completo
 python -m src.pipeline --config configs/base.yaml
 
-# 3. ou via Docker (ambiente limpo)
+# 4. ou via Docker (ambiente limpo)
 docker build -t grupo-08-solar-irrigacao-banana .
 docker run --rm grupo-08-solar-irrigacao-banana
 ```
 
-- **Tempo estimado de execução:** Cerca de 3 a 6 minutos em CPU comum de 4 núcleos (a confirmar após rodar o pipeline completo)
+- **Tempo estimado de execução:** Cerca de 3 a 6 minutos em CPU comum de 4 núcleos (incluindo coleta e treino do pipeline)
 - **Saídas:** `reports/tables/`, `reports/figures/`, `reports/environment.json`
 
 ## 5. Resultados principais
 
 | Modelo | Métrica MAE (média ± desvio) | IC 95% | p-valor vs baseline |
 | ------ | ---------------------------- | ------ | ------------------- |
-| Persistência (baseline) | Previsto na E3 | — | — |
-| Regressão Linear / Ridge | Previsto na E3 | — | — |
-| Random Forest Regressor | Previsto na E3 | — | — |
-| HistGradientBoostingRegressor | Previsto na E3 | — | — |
+| Persistência (baseline) | Previsto na E4 | — | — |
+| Ridge Regression | Previsto na E4 | — | — |
+| Random Forest Regressor | Previsto na E4 | — | — |
+| HistGradientBoostingRegressor | Previsto na E4 | — | — |
 
-Figuras: Serão salvas em `reports/figures/` nas entregas E2 (análise exploratória) e E3/E4 (comparação de modelos e análise de erros).
+Figuras: Serão salvas em `reports/figures/` nas entregas E3 (análise exploratória) e E4/E5 (comparação de modelos e análise de erros).
 
 ## 6. Limitações
 
-- Os dados públicos usados vêm de usinas solares do Nordeste (ONS) e de satélite (NASA POWER), não de um medidor instalado direto no inversor da propriedade.
+- Os dados públicos usados vêm de usinas solares de Pernambuco (ONS) e de satélite/reanálise (NASA POWER), não de um medidor instalado direto no inversor da propriedade.
 - Dados específicos do equipamento local (placa completa do motor de 2 cv, modelo exato do inversor, o que o medidor registra e horários exatos da bomba) ainda estão sendo conferidos em campo.
 - O modelo serve apenas como apoio ao planejamento dos turnos de rega; ele não substitui a avaliação de um eletricista ou engenheiro nem liga a bomba sozinho.
 
@@ -78,14 +82,14 @@ Figuras: Serão salvas em `reports/figures/` nas entregas E2 (análise explorat�
 
 - **Não usar para:** Acionar motores ou bombas automaticamente sem supervisão humana, nem calcular sozinho a necessidade de água da lavoura.
 - **Dados pessoais:** Nenhum. A base reúne apenas registros climáticos e geração elétrica agregada por usina, sem dados pessoais (de acordo com a LGPD).
-- **Desempenho por subgrupo:** Na E4 vamos separar os erros por turno do dia (manhã e tarde) e por períodos mais secos ou mais nublados da região.
+- **Desempenho por subgrupo:** Na E4/E5 vamos separar os erros por turno do dia (manhã e tarde) e por períodos mais secos ou mais nublados da região.
 - **Uso de IA generativa:** Usamos IA para revisar a redação e organizar a estrutura inicial dos arquivos de documentação e código; cada parte foi conferida, ajustada e testada pelos integrantes do grupo.
 
 ---
 
 ## Estrutura desta pasta
 
-
+```text
 grupo-08-solar-irrigacao-banana/
 ├── README.md               ← este arquivo
 ├── configs/base.yaml       ← seed, caminhos, folds, hiperparâmetros
@@ -97,3 +101,4 @@ grupo-08-solar-irrigacao-banana/
 ├── article/                ← artigo IMRaD
 ├── slides/                 ← apresentação
 └── docs/                   ← proposta, dicionário, decisões técnicas
+```
