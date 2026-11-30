@@ -1,7 +1,7 @@
 # G08 - Previsão de Geração Solar para Irrigação de Banana Pacovan no Vale do São Francisco
 
 > Projeto AV2 de Machine Learning · FACAPE 2026.2
-> Pasta: `grupos/grupo-08-solar-irrigacao-banana` · Entrega atual: E2
+> Pasta: `grupos/grupo-08-solar-irrigacao-banana` · Entrega atual: E3
 
 ## Integrantes
 
@@ -65,12 +65,12 @@ docker run --rm grupo-08-solar-irrigacao-banana
 
 | Modelo | Métrica MAE (média ± desvio) | IC 95% | p-valor vs baseline |
 | ------ | ---------------------------- | ------ | ------------------- |
-| Persistência (baseline) | Previsto na E4 | — | — |
+| Persistência (baseline) | `0,2261 ± 0,0405 kW` *(teste: `0,1863 kW`)* | `± 0,0355 kW` | — |
 | Ridge Regression | Previsto na E4 | — | — |
 | Random Forest Regressor | Previsto na E4 | — | — |
 | HistGradientBoostingRegressor | Previsto na E4 | — | — |
 
-Figuras: Serão salvas em `reports/figures/` nas entregas E3 (análise exploratória) e E4/E5 (comparação de modelos e análise de erros).
+Figuras: Geradas automaticamente em `reports/figures/` (`eda_perfil_horario_geracao.png`, `eda_irradiancia_vs_potencia.png`, `eda_correlacao_atributos.png` e `e3_baseline_serie_temporal.png`).
 
 ## 6. Limitações
 

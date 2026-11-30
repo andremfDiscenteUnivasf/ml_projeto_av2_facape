@@ -1,18 +1,9 @@
 #!/usr/bin/env python3
-"""Pipeline ponta a ponta do grupo G08 (preencher).
+"""Pipeline ponta a ponta do grupo G08 — Previsao de Geracao Solar para Irrigacao de Banana.
 
 Uso:
     python -m src.pipeline --config configs/base.yaml
-    python -m src.pipeline --config configs/base.yaml --etapa preparacao
-
-Contrato deste esqueleto:
-  1. le a configuracao YAML em `configs/base.yaml`;
-  2. valida o ambiente e registra `reports/environment.json`;
-  3. executa as etapas em ordem: dados -> features -> modelos -> avaliacao;
-  4. grava tabelas em `reports/tables/` e figuras em `reports/figures/`.
-
-As etapas abaixo sao intencionalmente vazias: implemente-as mantendo a assinatura.
-Nao crie um `notebook` paralelo com a logica do pipeline -- o Docker executa AQUI.
+    python -m src.pipeline --config configs/base.yaml --etapa dados
 """
 from __future__ import annotations
 
@@ -26,7 +17,13 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from src.data.eda import executar_etapa_dados
+from src.evaluation.avaliacao import avaliar_pipeline_temporal
+from src.features.preprocessamento import executar_etapa_features
+from src.models.modelos import build_baseline
+
 RAIZ = Path(__file__).resolve().parent.parent
+_ESTADO_PIPELINE: dict = {}
 
 
 # ----------------------------------------------------------------- utilidades
@@ -117,49 +114,39 @@ def _requirements() -> list[str]:
 
 
 def etapa_dados(cfg: dict) -> None:
-    """Carrega o dado bruto e valida colunas esperadas.
-
-    Implemente:
-      * ler `dados.raw` + `dados.arquivo` (CSV/Parquet/JSON);
-      * conferir presenca da coluna alvo e das colunas usadas;
-      * aplicar filtros de recorte documentados no dicionario de dados;
-      * gravar em `dados.processed`.
-    """
-    raise NotImplementedError("etapa_dados: implemente a carga e a validacao")
+    """Carrega o dado bruto, valida colunas, remove vazamento e gera EDA."""
+    caminho_proc = executar_etapa_dados(cfg, RAIZ)
+    _ESTADO_PIPELINE["caminho_processed"] = caminho_proc
 
 
 def etapa_features(cfg: dict) -> None:
-    """Constroi o ColumnTransformer e o split de treino/teste.
-
-    Implemente:
-      * split ANTES de qualquer fit de transformacao (evita vazamento);
-      * imputacao, escalonamento e encoding vindos de `preprocessamento`;
-      * retorno do pipeline de features pronto para o modelo.
-    """
-    raise NotImplementedError("etapa_features: implemente o pre-processamento")
+    """Constroi o ColumnTransformer e o split temporal sem vazamento."""
+    if not (RAIZ / cfg["dados"]["processed"] / "solar_vale_sf_processed.csv").is_file():
+        etapa_dados(cfg)
+    contexto = executar_etapa_features(cfg, RAIZ)
+    _ESTADO_PIPELINE["contexto"] = contexto
 
 
 def etapa_modelos(cfg: dict) -> None:
-    """Treina baseline + tres familias e registra em experiments/runs.csv.
-
-    Implemente:
-      * uma funcao build_*() por familia, lendo hiperparametros do YAML;
-      * busca de hiperparametros em CV interna (nunca no teste);
-      * log append-only em `saidas.runs` com modelo, params, seed e metricas.
-    """
-    raise NotImplementedError("etapa_modelos: implemente o treino e a busca")
+    """Constroi o pipeline do baseline (E3; familias completas entram na E4)."""
+    if "contexto" not in _ESTADO_PIPELINE:
+        etapa_features(cfg)
+    contexto = _ESTADO_PIPELINE["contexto"]
+    baseline = build_baseline(contexto["colunas_numericas"], cfg)
+    _ESTADO_PIPELINE["modelos"] = {"persistence_baseline": baseline}
+    print("[modelos] Baseline de persistencia configurado em Pipeline sem vazamento.")
 
 
 def etapa_avaliacao(cfg: dict) -> None:
-    """Valida com CV repetida, aplica teste estatistico e gera figuras.
-
-    Implemente:
-      * mesma lista de folds (mesma seed) para todos os modelos;
-      * media e desvio da metrica principal;
-      * teste conforme `teste_estatistico` + tamanho de efeito + IC;
-      * tabelas em `saidas.tabelas` e figuras em `saidas.figuras`.
-    """
-    raise NotImplementedError("etapa_avaliacao: implemente a comparacao estatistica")
+    """Valida com TimeSeriesSplit, gera metricas e figuras em reports/."""
+    if "modelos" not in _ESTADO_PIPELINE:
+        etapa_modelos(cfg)
+    contexto = _ESTADO_PIPELINE["contexto"]
+    resultados = []
+    for nome, pipe in _ESTADO_PIPELINE["modelos"].items():
+        res = avaliar_pipeline_temporal(nome, pipe, contexto, cfg, RAIZ)
+        resultados.append(res)
+    _ESTADO_PIPELINE["resultados"] = resultados
 
 
 ETAPAS = {
