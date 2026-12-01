@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from src.data.eda import executar_etapa_dados
+from src.evaluation.analise_erros import executar_analise_erros_e5
 from src.evaluation.avaliacao import avaliar_comparacao_modelos
 from src.features.preprocessamento import executar_etapa_features
 from src.models.modelos import (
@@ -170,7 +171,7 @@ def etapa_modelos(cfg: dict) -> None:
 
 
 def etapa_avaliacao(cfg: dict) -> None:
-    """Valida todos os modelos nos mesmos folds, roda Friedman-Nemenyi e gera figuras."""
+    """Valida todos os modelos, roda Friedman-Nemenyi e executa analise de erros E5."""
     if "modelos" not in _ESTADO_PIPELINE:
         etapa_modelos(cfg)
     contexto = _ESTADO_PIPELINE["contexto"]
@@ -181,6 +182,15 @@ def etapa_avaliacao(cfg: dict) -> None:
         raiz=RAIZ,
     )
     _ESTADO_PIPELINE["resultados"] = df_resumo
+
+    melhor_modelo = str(df_resumo.sort_values("cv_mae_media_kw").iloc[0]["modelo"])
+    executar_analise_erros_e5(
+        pipe_vencedor=_ESTADO_PIPELINE["modelos"][melhor_modelo]["pipeline"],
+        nome_modelo=melhor_modelo,
+        contexto=contexto,
+        cfg=cfg,
+        raiz=RAIZ,
+    )
 
 
 ETAPAS = {

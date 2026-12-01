@@ -63,6 +63,10 @@ docker run --rm grupo-08-solar-irrigacao-banana
 
 ## 5. Resultados principais
 
+## 5. Resultados principais
+
+### 5.1 Comparação dos modelos (CV temporal 5 folds e Teste Hold-Out de 3.509 horas)
+
 | Modelo | Hiperparâmetros (CV interna) | Métrica MAE CV (média ± desvio) | IC 95% (CV) | Teste MAE / $R^2$ | Nemenyi $p$ vs baseline |
 | ------ | ---------------------------- | ------------------------------- | ----------- | ----------------- | ----------------------- |
 | Persistência (baseline) | – | `0,2261 ± 0,0405 kW` | `± 0,0355 kW` | `0,1863 kW` / `0,8558` | – |
@@ -71,20 +75,33 @@ docker run --rm grupo-08-solar-irrigacao-banana
 | HistGradientBoostingRegressor | `learning_rate=0.1, max_depth=10` | `0,1002 ± 0,0120 kW` | `± 0,0105 kW` | `0,0918 kW` / `0,9677` | `0,0173` *(redução de 55,7%)* |
 
 - **Teste global de Friedman:** $\chi^2 = 13,5600$ ($p = 0,0036$), com Distância Crítica de Nemenyi $CD = 2,0976$ ($\alpha = 0,05$).
-- **Impacto na regra operacional ($\ge 1,47\text{ kW}$ com margem de 95%):** O `Random Forest` eleva o aproveitamento das janelas úteis de `27,0%` (`286 h` no baseline) para `72,2%` (`775 h`), com `98,06%` de precisão operacional.
-- **Figuras e tabelas:** Geradas automaticamente por `src/pipeline.py` em `reports/figures/` e `reports/tables/`.
+- **Impacto na regra operacional ($\ge 1,47\text{ kW}$ com margem de 95%):** O `Random Forest` eleva o aproveitamento das janelas úteis de `27,0%` (`286 h` no baseline) para `72,2%` (`775 h`), com `98,06%` de precisão operacional (`15` falsos positivos em `3.509` horas).
+
+### 5.2 Análise de erros estratificada e interpretabilidade (`Random Forest` — E5)
+
+| Regime operacional (Teste Hold-Out) | Horas (`%`) | Potência real média | MAE | RMSE | Viés médio |
+| ----------------------------------- | ----------- | ------------------- | --- | ---- | ---------- |
+| Global (24h) | `3.509` (`100,0%`) | `0,7836 kW` | `0,0902 kW` | `0,1646 kW` | `-0,0413 kW` |
+| Período Noturno (geração nula) | `1.635` (`46,6%`) | `0,0010 kW` | `0,0009 kW` | `0,0041 kW` | `-0,0007 kW` |
+| **Janela Diurna de Irrigação (07h–17h)** | `1.606` (`45,8%`) | `1,6046 kW` | **`0,1712 kW`** | `0,2266 kW` | `-0,0765 kW` |
+| Diurno Céu Limpo (`kt_ratio >= 0,70`) | `1.349` (`38,4%`) | `1,6653 kW` | `0,1684 kW` | `0,2230 kW` | `-0,0746 kW` |
+| Diurno Nublado/Transição (`kt_ratio < 0,70`) | `257` (`7,3%`) | `1,2858 kW` | `0,1861 kW` | `0,2446 kW` | `-0,0868 kW` |
+
+- **Atributos mais importantes (*Permutation Importance*):** `ALLSKY_SFC_SW_DWN` (`+0,5128 kW`), `potencia_kw_lag1` (`+0,4518 kW`), `CLRSKY_SFC_SW_DWN` (`+0,0669 kW`) e `hora` (`+0,0205 kW`).
+- **Figuras, tabelas e decisões técnicas:** Geradas automaticamente em `reports/figures/` e `reports/tables/`, com justificativas detalhadas em `docs/decisoes-tecnicas.md`.
 
 ## 6. Limitações
 
 - Os dados públicos usados vêm de usinas solares de Pernambuco (ONS) e de satélite/reanálise (NASA POWER), não de um medidor instalado direto no inversor da propriedade.
-- Dados específicos do equipamento local (placa completa do motor de 2 cv, modelo exato do inversor, o que o medidor registra e horários exatos da bomba) ainda estão sendo conferidos em campo.
+- Dados específicos do equipamento local (rendimento elétrico real do motor de 2 cv frente ao limiar nominal de `1,47 kW`, modelo exato do inversor e corrente de partida da bomba) ainda dependem de aferição em campo.
+- A série histórica cobre dois anos (`2024–2025`); eventos climáticos interanuais extremos exigirão recalibração periódica com medições locais.
 - O modelo serve apenas como apoio ao planejamento dos turnos de rega; ele não substitui a avaliação de um eletricista ou engenheiro nem liga a bomba sozinho.
 
 ## 7. Uso responsável
 
 - **Não usar para:** Acionar motores ou bombas automaticamente sem supervisão humana, nem calcular sozinho a necessidade de água da lavoura.
 - **Dados pessoais:** Nenhum. A base reúne apenas registros climáticos e geração elétrica agregada por usina, sem dados pessoais (de acordo com a LGPD).
-- **Desempenho por subgrupo:** Na E4/E5 vamos separar os erros por turno do dia (manhã e tarde) e por períodos mais secos ou mais nublados da região.
+- **Desempenho por subgrupo (concluído na E5):** Os erros foram estratificados entre período noturno (`MAE = 0,0009 kW`), janela diurna de irrigação (`07h–17h`, `MAE = 0,1712 kW`), céu limpo (`0,1684 kW`) e dias nublados/transição (`0,1861 kW`), com `15` falsos positivos em `3.509` horas de teste (`reports/tables/e5_erros_estratificados_regime.csv`).
 - **Uso de IA generativa:** Usamos IA para revisar a redação e organizar a estrutura inicial dos arquivos de documentação e código; cada parte foi conferida, ajustada e testada pelos integrantes do grupo.
 
 ---
