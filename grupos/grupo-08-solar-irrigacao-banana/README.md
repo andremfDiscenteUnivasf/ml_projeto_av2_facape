@@ -63,14 +63,16 @@ docker run --rm grupo-08-solar-irrigacao-banana
 
 ## 5. Resultados principais
 
-| Modelo | Métrica MAE (média ± desvio) | IC 95% | p-valor vs baseline |
-| ------ | ---------------------------- | ------ | ------------------- |
-| Persistência (baseline) | `0,2261 ± 0,0405 kW` *(teste: `0,1863 kW`)* | `± 0,0355 kW` | — |
-| Ridge Regression | Previsto na E4 | — | — |
-| Random Forest Regressor | Previsto na E4 | — | — |
-| HistGradientBoostingRegressor | Previsto na E4 | — | — |
+| Modelo | Hiperparâmetros (CV interna) | Métrica MAE CV (média ± desvio) | IC 95% (CV) | Teste MAE / $R^2$ | Nemenyi $p$ vs baseline |
+| ------ | ---------------------------- | ------------------------------- | ----------- | ----------------- | ----------------------- |
+| Persistência (baseline) | – | `0,2261 ± 0,0405 kW` | `± 0,0355 kW` | `0,1863 kW` / `0,8558` | – |
+| Ridge Regression | `alpha=10.0` | `0,1343 ± 0,0161 kW` | `± 0,0141 kW` | `0,1621 kW` / `0,9311` | `0,6111` *(Wilcoxon teste: `1,4e-05`)* |
+| **Random Forest Regressor** | `n_estimators=200, max_depth=None` | **`0,0988 ± 0,0112 kW`** | **`± 0,0098 kW`** | **`0,0902 kW` / `0,9686`** | **`0,0079`** *(redução de 56,3%)* |
+| HistGradientBoostingRegressor | `learning_rate=0.1, max_depth=10` | `0,1002 ± 0,0120 kW` | `± 0,0105 kW` | `0,0918 kW` / `0,9677` | `0,0173` *(redução de 55,7%)* |
 
-Figuras: Geradas automaticamente em `reports/figures/` (`eda_perfil_horario_geracao.png`, `eda_irradiancia_vs_potencia.png`, `eda_correlacao_atributos.png` e `e3_baseline_serie_temporal.png`).
+- **Teste global de Friedman:** $\chi^2 = 13,5600$ ($p = 0,0036$), com Distância Crítica de Nemenyi $CD = 2,0976$ ($\alpha = 0,05$).
+- **Impacto na regra operacional ($\ge 1,47\text{ kW}$ com margem de 95%):** O `Random Forest` eleva o aproveitamento das janelas úteis de `27,0%` (`286 h` no baseline) para `72,2%` (`775 h`), com `98,06%` de precisão operacional.
+- **Figuras e tabelas:** Geradas automaticamente por `src/pipeline.py` em `reports/figures/` e `reports/tables/`.
 
 ## 6. Limitações
 

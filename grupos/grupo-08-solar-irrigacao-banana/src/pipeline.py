@@ -18,9 +18,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from src.data.eda import executar_etapa_dados
-from src.evaluation.avaliacao import avaliar_pipeline_temporal
+from src.evaluation.avaliacao import avaliar_comparacao_modelos
 from src.features.preprocessamento import executar_etapa_features
-from src.models.modelos import build_baseline
+from src.models.modelos import (
+    ajustar_familia_com_busca,
+    build_baseline,
+    build_hist_gradient_boosting,
+    build_random_forest,
+    build_ridge,
+)
 
 RAIZ = Path(__file__).resolve().parent.parent
 _ESTADO_PIPELINE: dict = {}
@@ -128,25 +134,53 @@ def etapa_features(cfg: dict) -> None:
 
 
 def etapa_modelos(cfg: dict) -> None:
-    """Constroi o pipeline do baseline (E3; familias completas entram na E4)."""
+    """Treina baseline + tres familias com busca de hiperparametros na CV interna."""
     if "contexto" not in _ESTADO_PIPELINE:
         etapa_features(cfg)
     contexto = _ESTADO_PIPELINE["contexto"]
-    baseline = build_baseline(contexto["colunas_numericas"], cfg)
-    _ESTADO_PIPELINE["modelos"] = {"persistence_baseline": baseline}
-    print("[modelos] Baseline de persistencia configurado em Pipeline sem vazamento.")
+    cols = contexto["colunas_numericas"]
+    X_treino = contexto["X_treino"]
+    y_treino = contexto["y_treino"]
+
+    construtores = {
+        "persistence_baseline": build_baseline,
+        "ridge": build_ridge,
+        "random_forest": build_random_forest,
+        "hist_gradient_boosting": build_hist_gradient_boosting,
+    }
+
+    modelos_ajustados = {}
+    for nome, fn_build in construtores.items():
+        pipe_base, grid = fn_build(cols, cfg)
+        pipe_final, melhores_params, mae_cv_int = ajustar_familia_com_busca(
+            nome=nome,
+            pipe_base=pipe_base,
+            param_grid=grid,
+            X_treino=X_treino,
+            y_treino=y_treino,
+            cfg=cfg,
+        )
+        modelos_ajustados[nome] = {
+            "pipeline": pipe_final,
+            "params": melhores_params,
+            "mae_cv_interna": mae_cv_int,
+        }
+
+    _ESTADO_PIPELINE["modelos"] = modelos_ajustados
 
 
 def etapa_avaliacao(cfg: dict) -> None:
-    """Valida com TimeSeriesSplit, gera metricas e figuras em reports/."""
+    """Valida todos os modelos nos mesmos folds, roda Friedman-Nemenyi e gera figuras."""
     if "modelos" not in _ESTADO_PIPELINE:
         etapa_modelos(cfg)
     contexto = _ESTADO_PIPELINE["contexto"]
-    resultados = []
-    for nome, pipe in _ESTADO_PIPELINE["modelos"].items():
-        res = avaliar_pipeline_temporal(nome, pipe, contexto, cfg, RAIZ)
-        resultados.append(res)
-    _ESTADO_PIPELINE["resultados"] = resultados
+    df_resumo = avaliar_comparacao_modelos(
+        modelos_ajustados=_ESTADO_PIPELINE["modelos"],
+        contexto=contexto,
+        cfg=cfg,
+        raiz=RAIZ,
+    )
+    _ESTADO_PIPELINE["resultados"] = df_resumo
 
 
 ETAPAS = {
