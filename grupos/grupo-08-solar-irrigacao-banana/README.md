@@ -1,7 +1,7 @@
 # G08 - Previsão de Geração Solar para Irrigação de Banana Pacovan no Vale do São Francisco
 
 > Projeto AV2 de Machine Learning · FACAPE 2026.2
-> Pasta: `grupos/grupo-08-solar-irrigacao-banana` · Entrega atual: E3
+> Pasta: `grupos/grupo-08-solar-irrigacao-banana` · Entrega atual: E8 (v1.0-entrega)
 
 ## Integrantes
 
@@ -54,14 +54,12 @@ python src/data/download.py
 python -m src.pipeline --config configs/base.yaml
 
 # 4. ou via Docker (ambiente limpo)
-docker build -t grupo-08-solar-irrigacao-banana .
-docker run --rm grupo-08-solar-irrigacao-banana
+docker build -t grupo-08 .
+docker run --rm grupo-08
 ```
 
 - **Tempo estimado de execução:** Cerca de 3 a 6 minutos em CPU comum de 4 núcleos (incluindo coleta e treino do pipeline)
 - **Saídas:** `reports/tables/`, `reports/figures/`, `reports/environment.json`
-
-## 5. Resultados principais
 
 ## 5. Resultados principais
 
