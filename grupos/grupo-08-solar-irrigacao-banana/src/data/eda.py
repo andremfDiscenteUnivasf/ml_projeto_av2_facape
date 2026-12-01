@@ -38,17 +38,25 @@ COLUNAS_DESCARTAR_VAZAMENTO = [
 def executar_etapa_dados(cfg: dict, raiz: Path) -> Path:
     dados_cfg = cfg["dados"]
     caminho_raw = raiz / dados_cfg["raw"] / dados_cfg["arquivo"]
+    pasta_proc = raiz / dados_cfg["processed"]
+    pasta_proc.mkdir(parents=True, exist_ok=True)
+    caminho_proc = pasta_proc / "solar_vale_sf_processed.csv"
 
-    if not caminho_raw.is_file():
-        print("[dados] Arquivo bruto ausente localmente; acionando src.data.download...")
+    if caminho_raw.is_file():
+        df = pd.read_csv(caminho_raw, parse_dates=["timestamp"])
+    elif caminho_proc.is_file():
+        print("[dados] Arquivo bruto ausente; carregando base processada versionada em data/processed/...")
+        df = pd.read_csv(caminho_proc, parse_dates=["timestamp"])
+    else:
+        print("[dados] Bases locais ausentes; acionando src.data.download...")
         from src.data.download import main as baixar_dados
 
         baixar_dados()
+        df = pd.read_csv(caminho_raw, parse_dates=["timestamp"])
 
-    df = pd.read_csv(caminho_raw, parse_dates=["timestamp"])
     faltantes = [c for c in COLUNAS_OBRIGATORIAS if c not in df.columns]
     if faltantes:
-        raise ValueError(f"Colunas obrigatorias ausentes no dataset bruto: {faltantes}")
+        raise ValueError(f"Colunas obrigatorias ausentes no dataset: {faltantes}")
 
     df = (
         df.sort_values("timestamp")
@@ -58,10 +66,6 @@ def executar_etapa_dados(cfg: dict, raiz: Path) -> Path:
 
     # Remove colunas que causariam vazamento de dados (conforme dicionario-de-dados.md)
     df_limpo = df.drop(columns=COLUNAS_DESCARTAR_VAZAMENTO, errors="ignore").copy()
-
-    pasta_proc = raiz / dados_cfg["processed"]
-    pasta_proc.mkdir(parents=True, exist_ok=True)
-    caminho_proc = pasta_proc / "solar_vale_sf_processed.csv"
     df_limpo.to_csv(caminho_proc, index=False, encoding="utf-8")
 
     gerar_artefatos_eda(df_limpo, cfg, raiz)
